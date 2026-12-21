@@ -225,7 +225,14 @@ class TTS_Request(BaseModel):
     use_flash_attention: bool = True
 
 
-_tts_pipeline_lock = asyncio.Lock()
+_tts_pipeline_lock = None
+
+
+def _get_tts_lock():
+    global _tts_pipeline_lock
+    if _tts_pipeline_lock is None:
+        _tts_pipeline_lock = asyncio.Lock()
+    return _tts_pipeline_lock
 _STREAM_END = object()
 
 
@@ -461,7 +468,7 @@ async def tts_handle(req: dict, raw_streaming_mode=None):
         StreamingResponse: audio stream response.
     """
 
-    await _tts_pipeline_lock.acquire()
+    await _get_tts_lock().acquire()
     tts_generator = None
     response_owns_lock = False
     stream_cleanup_task = None
@@ -476,7 +483,7 @@ async def tts_handle(req: dict, raw_streaming_mode=None):
                         if callable(close):
                             await _run_in_threadpool_shielded(close)
                 finally:
-                    _tts_pipeline_lock.release()
+                    _get_tts_lock().release()
 
             stream_cleanup_task = asyncio.create_task(close_and_release())
         await _await_shielded(stream_cleanup_task)
@@ -590,7 +597,7 @@ async def tts_handle(req: dict, raw_streaming_mode=None):
                     if callable(close):
                         await _run_in_threadpool_shielded(close)
             finally:
-                _tts_pipeline_lock.release()
+                _get_tts_lock().release()
 
 
 @APP.get("/control")
@@ -699,7 +706,7 @@ async def tts_post_endpoint(request: TTS_Request, raw_request: Request):
 @APP.get("/set_refer_audio")
 async def set_refer_aduio(refer_audio_path: str = None):
     try:
-        async with _tts_pipeline_lock:
+        async with _get_tts_lock():
             await _run_in_threadpool_shielded(tts_pipeline.set_ref_audio, refer_audio_path)
     except Exception as e:
         return JSONResponse(status_code=400, content={"message": "set refer audio failed", "Exception": str(e)})
@@ -730,7 +737,7 @@ async def set_gpt_weights(weights_path: str = None):
     try:
         if weights_path in ["", None]:
             return JSONResponse(status_code=400, content={"message": "gpt weight path is required"})
-        async with _tts_pipeline_lock:
+        async with _get_tts_lock():
             await _run_in_threadpool_shielded(tts_pipeline.init_t2s_weights, weights_path)
     except Exception as e:
         return JSONResponse(status_code=400, content={"message": "change gpt weight failed", "Exception": str(e)})
@@ -743,7 +750,7 @@ async def set_sovits_weights(weights_path: str = None):
     try:
         if weights_path in ["", None]:
             return JSONResponse(status_code=400, content={"message": "sovits weight path is required"})
-        async with _tts_pipeline_lock:
+        async with _get_tts_lock():
             await _run_in_threadpool_shielded(tts_pipeline.init_vits_weights, weights_path)
     except Exception as e:
         return JSONResponse(status_code=400, content={"message": "change sovits weight failed", "Exception": str(e)})

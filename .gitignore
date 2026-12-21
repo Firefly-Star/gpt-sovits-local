@@ -193,3 +193,7 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Local reference audio (keep README placeholder)
+ref_audio/*
+!ref_audio/README.md
