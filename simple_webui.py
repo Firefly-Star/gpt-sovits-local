@@ -1,7 +1,6 @@
 import os
 import glob
 import time
-import tempfile
 import httpx
 import gradio as gr
 
@@ -55,9 +54,11 @@ def synthesize_tts(
     text_split_method: str,
 ):
     if not text or not text.strip():
-        return None, "请输入要合成的文本"
+        yield None, "请输入要合成的文本"
+        return
     if not ref_audio_path or not os.path.exists(ref_audio_path):
-        return None, "请先选择或上传参考音频"
+        yield None, "请先选择或上传参考音频"
+        return
 
     payload = {
         "text": text.strip(),
@@ -80,30 +81,66 @@ def synthesize_tts(
 
     t0 = time.perf_counter()
     first_chunk_time = None
-    chunks = []
+    total_bytes = 0
+    pending = bytearray()
+    header_sent = False
+
     try:
         with httpx.Client(timeout=180.0) as client:
             with client.stream("POST", f"{API_URL}/tts", json=payload) as resp:
                 if resp.status_code != 200:
                     err = resp.read().decode("utf-8", errors="ignore")
-                    return None, f"API 错误 ({resp.status_code}): {err}"
+                    yield None, f"API 错误 ({resp.status_code}): {err}"
+                    return
+
                 for chunk in resp.iter_bytes():
-                    if chunk:
-                        if first_chunk_time is None:
-                            first_chunk_time = time.perf_counter() - t0
-                        chunks.append(chunk)
+                    if not chunk:
+                        continue
+                    total_bytes += len(chunk)
+                    pending.extend(chunk)
+
+                    if not header_sent:
+                        # 确保 44 字节 WAV 头与首批 PCM 数据一起发出，且 PCM 部分 2 字节对齐
+                        if len(pending) <= 44:
+                            continue
+                        pcm_even = ((len(pending) - 44) // 2) * 2
+                        if pcm_even <= 0:
+                            continue
+                        send_len = 44 + pcm_even
+                        first_chunk_time = time.perf_counter() - t0
+                        header_sent = True
+                        yield (
+                            bytes(pending[:send_len]),
+                            f"流式播放中... 首包延迟: {first_chunk_time:.2f}s | 已接收: {total_bytes / 1024:.1f} KB",
+                        )
+                        del pending[:send_len]
+                    else:
+                        even_len = (len(pending) // 2) * 2
+                        if even_len > 0:
+                            yield (
+                                bytes(pending[:even_len]),
+                                f"流式播放中... 首包延迟: {first_chunk_time:.2f}s | 已接收: {total_bytes / 1024:.1f} KB",
+                            )
+                            del pending[:even_len]
+
+                if pending:
+                    if first_chunk_time is None:
+                        first_chunk_time = time.perf_counter() - t0
+                    yield (
+                        bytes(pending),
+                        f"流式播放中... 首包延迟: {first_chunk_time:.2f}s | 已接收: {total_bytes / 1024:.1f} KB",
+                    )
+                    pending.clear()
     except Exception as e:
-        return None, f"请求失败（请确认 api_v2.py 已启动）: {e}"
+        yield None, f"请求失败（请确认 api_v2.py 已启动）: {e}"
+        return
 
     total_time = time.perf_counter() - t0
-    out_fd, out_path = tempfile.mkstemp(suffix=".wav", prefix="tts_out_")
-    os.close(out_fd)
-    with open(out_path, "wb") as f:
-        for c in chunks:
-            f.write(c)
-
     ttfb_str = f"{first_chunk_time:.2f}s" if first_chunk_time is not None else "-"
-    return out_path, f"完成！首包延迟: {ttfb_str} | 总耗时: {total_time:.2f}s | 模式: streaming_mode={streaming_mode}, min_chunk={min_chunk_length}"
+    yield (
+        gr.skip(),
+        f"完成！首包延迟: {ttfb_str} | 总耗时: {total_time:.2f}s | 总大小: {total_bytes / 1024:.1f} KB | 模式: streaming_mode={streaming_mode}, min_chunk={min_chunk_length}",
+    )
 
 
 gpt_choices, sovits_choices = list_weights()
@@ -153,7 +190,7 @@ with gr.Blocks(title="我的专属实时 TTS (GPT-SoVITS v2)") as demo:
             prompt_text = gr.Textbox(label="参考音频文本", lines=2, value=default_ref_text)
             prompt_lang = gr.Dropdown(["zh", "en", "ja"], value="zh", label="参考音频语种")
 
-    audio_out = gr.Audio(label="合成结果", type="filepath", autoplay=True)
+    audio_out = gr.Audio(label="合成结果（边收边播）", streaming=True, autoplay=True, format="wav")
     status_out = gr.Textbox(label="状态 / 延迟统计", interactive=False)
 
     switch_btn.click(fn=switch_weights, inputs=[gpt_dd, sovits_dd], outputs=[switch_status])
@@ -164,4 +201,5 @@ with gr.Blocks(title="我的专属实时 TTS (GPT-SoVITS v2)") as demo:
     )
 
 if __name__ == "__main__":
+    demo.queue()
     demo.launch(server_name="127.0.0.1", server_port=7860, inbrowser=False)
