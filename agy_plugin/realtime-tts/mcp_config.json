@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "realtime_tts": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server/mcp_server.mjs",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ],
+      "env": {
+        "GPT_SOVITS_ROOT": "<PATH_TO_GPT_SOVITS_LOCAL>",
+        "GPT_SOVITS_PYTHON": "<PATH_TO_GPT_SOVITS_PYTHON>",
+        "TTS_GATEWAY_URL": "http://127.0.0.1:9885",
+        "TTS_UPSTREAM_URL": "http://127.0.0.1:9880"
+      }
+    }
+  }
+}

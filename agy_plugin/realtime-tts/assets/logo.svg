@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="55%" stop-color="#6d28d9"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="108" height="108" rx="26" fill="url(#bg)"/>
+  <!-- Cat ears silhouette -->
+  <path d="M36 52 L44 28 L58 46 Z" fill="#e0e7ff" opacity="0.92"/>
+  <path d="M92 52 L84 28 L70 46 Z" fill="#e0e7ff" opacity="0.92"/>
+  <path d="M41 48 L45 35 L53 45 Z" fill="#f9a8d4"/>
+  <path d="M87 48 L83 35 L75 45 Z" fill="#f9a8d4"/>
+  <!-- Audio waveform bars -->
+  <rect x="34" y="64" width="8" height="22" rx="4" fill="url(#wave)"/>
+  <rect x="48" y="54" width="8" height="42" rx="4" fill="#ffffff"/>
+  <rect x="62" y="48" width="8" height="54" rx="4" fill="url(#wave)"/>
+  <rect x="76" y="56" width="8" height="38" rx="4" fill="#ffffff"/>
+  <rect x="90" y="66" width="8" height="18" rx="4" fill="url(#wave)"/>
+  <!-- Four-point star accent -->
+  <path d="M98 24 L100.5 30.5 L107 33 L100.5 35.5 L98 42 L95.5 35.5 L89 33 L95.5 30.5 Z" fill="#fbbf24"/>
+</svg>

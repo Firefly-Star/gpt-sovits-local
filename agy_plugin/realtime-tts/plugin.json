@@ -1,0 +1,13 @@
+{
+  "name": "realtime-tts",
+  "displayName": "星辰实时 TTS 播放器",
+  "version": "1.0.0",
+  "description": "Local GPT-SoVITS realtime streaming TTS player inside Antigravity with automatic Stop hook narration, WeText normalization, varied code-block hints, and one-key jump-to-latest.",
+  "logo": "assets/logo.svg",
+  "repository": "https://github.com/Firefly-Star/gpt-sovits-local",
+  "suggestedPrompts": [
+    "打开实时 TTS 播放器",
+    "检查本地 GPT-SoVITS 语音服务状态",
+    "把下面这段话用实时 TTS 念给我听"
+  ]
+}

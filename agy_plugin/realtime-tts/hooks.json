@@ -1,0 +1,12 @@
+{
+  "realtime-tts-speaker": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python <PATH_TO_GPT_SOVITS_LOCAL>/agy_tts_hook.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
