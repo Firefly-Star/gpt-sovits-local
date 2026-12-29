@@ -216,6 +216,15 @@ class TTSPreprocessor:
         text = "".join(out_parts)
         return text
 
+    def _normalize_zh_units(self, line: str) -> str:
+        """Convert common tech storage/rate units in Chinese lines into natural Chinese spoken units."""
+        line = re.sub(r"(\d+(?:\.\d+)?)\s*(?:MB|MiB)\b", r"\1兆", line, flags=re.IGNORECASE)
+        line = re.sub(r"(\d+(?:\.\d+)?)\s*(?:GB|GiB)\b", r"\1G", line, flags=re.IGNORECASE)
+        line = re.sub(r"(\d+(?:\.\d+)?)\s*(?:KB|KiB)\b", r"\1K", line, flags=re.IGNORECASE)
+        line = re.sub(r"(\d+(?:\.\d+)?)\s*(?:TB|TiB)\b", r"\1T", line, flags=re.IGNORECASE)
+        line = re.sub(r"(\d+(?:\.\d+)?)\s*ms\b", r"\1毫秒", line, flags=re.IGNORECASE)
+        return line
+
     def _apply_tn(self, text: str) -> str:
         """Normalize numbers, dates, units, currency, and punctuation via wetext (or cn2an fallback)."""
         if not text.strip():
@@ -229,9 +238,13 @@ class TTSPreprocessor:
                         continue
                     cjk_count = len(re.findall(r"[\u4e00-\u9fff]", s))
                     en_words = re.findall(r"[A-Za-z]+", s)
-                    use_en = (cjk_count == 0 and bool(en_words)) or (cjk_count <= 6 and len(en_words) >= 4)
+                    # Only route purely English lines (zero CJK) to English TN so Chinese lines never switch to English numbers
+                    use_en = (cjk_count == 0 and bool(en_words))
                     try:
-                        norm = self._en_tn.normalize(s) if use_en else self._zh_tn.normalize(s)
+                        if use_en:
+                            norm = self._en_tn.normalize(s)
+                        else:
+                            norm = self._zh_tn.normalize(self._normalize_zh_units(s))
                         lines.append(norm)
                     except Exception:
                         lines.append(s)

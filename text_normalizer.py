@@ -38,8 +38,12 @@ def normalize_mixed_text(text: str, rules_path: str = DEFAULT_RULES_PATH) -> str
     # Build case-insensitive lookup for word_pronounce while preferring exact match first
     word_lower_map = {k.lower(): v for k, v in word_pronounce.items()}
 
+    # Split snake_case / underscore identifiers like min_chunk_length -> min chunk length
+    result = re.sub(r"(?<=[A-Za-z0-9])_+(?=[A-Za-z0-9])", " ", text)
+    # Strip leading dot on standalone file extensions like (.ckpt) / .pth / .wav
+    result = re.sub(r"(?<![A-Za-z0-9])\.([A-Za-z][A-Za-z0-9]{1,5})\b", r"\1", result)
     # Split hyphenated ASCII words like GPT-SoVITS or end-to-end without breaking dates (2026-12-29) or ranges (10-20)
-    result = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ", text)
+    result = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ", result)
 
     def _replace_ascii_token(match: re.Match) -> str:
         tok = match.group(0)
@@ -47,7 +51,7 @@ def normalize_mixed_text(text: str, rules_path: str = DEFAULT_RULES_PATH) -> str
         if tok in word_pronounce:
             return word_pronounce[tok]
         # 2. Case-insensitive match for all-uppercase or known mixed-case terms
-        if tok.lower() in word_lower_map and (tok.isupper() or tok.lower() in {"sovits", "webui", "fastapi", "pytorch", "github", "macos", "ios", "wifi", "lora", "gradio"}):
+        if tok.lower() in word_lower_map and (tok.isupper() or tok.lower() in {"sovits", "webui", "fastapi", "pytorch", "github", "macos", "ios", "wifi", "lora", "gradio", "ckpt", "pth", "wav", "onnx"}):
             return word_lower_map[tok.lower()]
         # 3. Spell-out acronyms (exact uppercase or known alphanumeric like MP3/MP4)
         if tok.upper() in spell_out and (tok.isupper() or any(c.isdigit() for c in tok)):
@@ -61,7 +65,10 @@ def normalize_mixed_text(text: str, rules_path: str = DEFAULT_RULES_PATH) -> str
                 elif ch == " ":
                     continue
             return " ".join(parts)
-        # 4. General mixed-case / alphanumeric tokens like v2, e5
+        # 4. Split camelCase identifiers like streamingMode -> streaming Mode
+        if re.search(r"[a-z][A-Z]", tok):
+            tok = re.sub(r"([a-z])([A-Z])", r"\1 \2", tok)
+        # 5. General mixed-case / alphanumeric tokens like v2, e5
         if re.match(r"^[A-Za-z]+\d+$", tok):
             return _expand_digits_in_token(tok)
         return tok

@@ -5,7 +5,8 @@
     "HTTP", "HTTPS", "HTML", "CSS", "XML", "SQL", "SDK", "CLI",
     "SSH", "FTP", "TCP", "UDP", "IP", "DNS", "VPN", "PDF", "PNG",
     "JPG", "JPEG", "PCM", "RGB", "FPS", "FAQ", "RAG", "OS", "IO",
-    "PR", "CI", "CD", "ID", "OK", "VS", "VIP", "ASAP", "MP3", "MP4"
+    "PR", "CI", "CD", "ID", "OK", "VS", "VIP", "ASAP", "MP3", "MP4",
+    "CKPT", "PTH", "ONNX", "TTS", "LLM", "MCP", "CSP", "AGY", "WS"
   ],
   "word_pronounce": {
     "JSON": "jayson",
@@ -29,6 +30,11 @@
     "Wi-Fi": "why fye",
     "GIF": "gif",
     "WAV": "wave",
-    "GUI": "G U I"
+    "GUI": "G U I",
+    "ckpt": "C K P T",
+    "pth": "P T H",
+    "wav": "wave",
+    "onnx": "on nicks",
+    "TTFB": "T T F B"
   }
 }
