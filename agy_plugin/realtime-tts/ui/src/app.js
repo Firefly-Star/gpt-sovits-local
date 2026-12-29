@@ -587,34 +587,44 @@ function bindEvents() {
 
   $("btnPreview").addEventListener("click", async () => {
     const text = $("manualInput").value.trim();
-    if (!text) return;
+    if (!text) {
+      showToast("先在输入框里写点内容再点预览喵～");
+      $("manualInput").focus();
+      return;
+    }
     try {
       const resp = await fetch(apiUrl("/api/preprocess/preview"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const box = $("previewBox");
       box.classList.remove("hidden");
       box.textContent = `【预处理后朗读稿 · ${data.backend.tn_backend}】\n${data.spoken_text}`;
     } catch (e) {
-      showToast(`预览失败（请先启动后台服务）: ${e.message}`);
+      showToast("本地网关 (9885) 未启动，请先点顶部 🚀 一键启动后台喵～");
     }
   });
 
   $("btnSpeakManual").addEventListener("click", async () => {
     const text = $("manualInput").value.trim();
-    if (!text) return;
+    if (!text) {
+      showToast("先在输入框里写点内容再点朗读喵～");
+      $("manualInput").focus();
+      return;
+    }
     ensureAudioContext();
     try {
-      await fetch(apiUrl("/api/speak"), {
+      const resp = await fetch(apiUrl("/api/speak"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, source: "web", title: "手动试听" }),
       });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     } catch (e) {
-      showToast(`发送失败（请先启动后台服务）: ${e.message}`);
+      showToast("本地网关 (9885) 未启动，请先点顶部 🚀 一键启动后台喵～");
     }
   });
 
