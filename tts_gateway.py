@@ -108,7 +108,7 @@ def _default_config() -> Dict[str, Any]:
         "ref_audio_path": ref_rel,
         "prompt_text": _default_ref_text(),
         "prompt_lang": "zh",
-        "text_lang": "auto",
+        "text_lang": "zh",
         "streaming_mode": 2,
         "min_chunk_length": 16,
         "speed_factor": 1.0,
