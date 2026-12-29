@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>星辰实时 TTS 播放器 · GPT-SoVITS</title>
+<style>
+  :root {
+    --bg: #0d1021;
+    --panel: #151935;
+    --panel-2: #1c2247;
+    --border: rgba(167, 139, 250, 0.22);
+    --text: #eef1ff;
+    --muted: #9aa3c7;
+    --accent: #a78bfa;
+    --pink: #f472b6;
+    --gold: #fbbf24;
+    --green: #34d399;
+    --red: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 15% 10%, rgba(167, 139, 250, 0.16), transparent 40%),
+                radial-gradient(circle at 85% 0%, rgba(244, 114, 182, 0.12), transparent 35%),
+                var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13, 16, 33, 0.82);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .brand .star { color: var(--gold); font-size: 20px; }
+  .status-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .dot.busy { background: var(--gold); box-shadow: 0 0 8px var(--gold); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .unlock-bar {
+    background: linear-gradient(90deg, rgba(167, 139, 250, 0.25), rgba(244, 114, 182, 0.25));
+    border-bottom: 1px solid var(--border);
+    padding: 10px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer;
+  }
+  .unlock-bar.hidden { display: none; }
+
+  main {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 18px 22px 40px;
+    display: grid;
+    grid-template-columns: 1fr 370px;
+    gap: 18px;
+  }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-title {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 600; font-size: 15px; margin-bottom: 12px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover { border-color: var(--accent); transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+  button.primary {
+    background: linear-gradient(135deg, #7c3aed, #db2777);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  button.latest-btn {
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 700;
+  }
+  button.latest-btn.has-newer {
+    box-shadow: 0 0 16px rgba(244, 114, 182, 0.55);
+  }
+  button.danger { border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+  kbd {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .now-playing-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: rgba(10, 12, 28, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-height: 92px;
+  }
+  .now-meta {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    font-size: 12px; color: var(--muted); margin-bottom: 8px;
+  }
+  .now-text {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    font-size: 14px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .queue-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 410px; overflow-y: auto; padding-right: 4px;
+  }
+  .queue-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .queue-item:hover { border-color: var(--accent); }
+  .queue-item.active {
+    border-color: var(--pink);
+    background: rgba(244, 114, 182, 0.12);
+  }
+  .queue-item.done { opacity: 0.65; }
+  .q-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--muted); margin-bottom: 4px;
+  }
+  .q-tag {
+    padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    background: rgba(167, 139, 250, 0.2); color: #ddd6fe;
+  }
+  .q-tag.agy { background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+  .q-preview {
+    font-size: 13px; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  textarea, input[type="text"], select {
+    width: 100%;
+    background: #0f1329;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 84px; }
+  .field { margin-bottom: 11px; }
+  .field label {
+    display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px;
+  }
+  .switch-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+  }
+  .switch-row:last-child { border-bottom: none; }
+  input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--pink); cursor: pointer; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .shortcuts-hint {
+    font-size: 12px; color: var(--muted);
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;
+  }
+  .preview-box {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(10, 12, 28, 0.65); border: 1px dashed var(--border);
+    font-size: 12px; color: #c4b5fd; white-space: pre-wrap; max-height: 120px; overflow-y: auto;
+  }
+  .preview-box.hidden { display: none; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px;
+    background: #1f254d; border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 14px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="star">✦</span>
+    <span>星辰实时 TTS 播放器</span>
+    <span style="font-size:12px;color:var(--muted);font-weight:400;">GPT-SoVITS · AGY Hook</span>
+  </div>
+  <div class="status-group">
+    <span class="badge"><span id="wsDot" class="dot"></span><span id="wsStatus">WS 连接中</span></span>
+    <span class="badge"><span id="upDot" class="dot"></span><span id="upStatus">GPT-SoVITS 检测中</span></span>
+    <span class="badge" id="tnBadge">TN: 加载中</span>
+    <span class="badge" id="ttfbBadge">TTFB: --</span>
+  </div>
+</header>
+
+<div id="unlockBar" class="unlock-bar">
+  <div>🔊 <b>点击这里解锁浏览器音频</b>，之后保持本页面打开，AGY 每次回复都会自动排队念给你听喵～</div>
+  <button class="primary" type="button">立即解锁声音</button>
+</div>
+
+<main>
+  <!-- Left column -->
+  <div>
+    <section class="card">
+      <div class="card-title">
+        <span>🎧 实时播放控制（默认排队接着读）</span>
+        <span id="playStateText" style="font-size:12px;color:var(--muted);">空闲</span>
+      </div>
+
+      <div class="controls">
+        <button id="btnLatest" class="latest-btn" title="立即打断当前并跳到最新一条开始读">
+          ⚡ 跳到最新 <kbd>N</kbd>
+        </button>
+        <button id="btnPause" title="暂停或继续播放">⏯ 暂停/继续 <kbd>Space</kbd></button>
+        <button id="btnNext" title="跳过当前条，播放下一条">⏭ 下一条 <kbd>]</kbd></button>
+        <button id="btnReplay" title="重新播放当前条">🔁 重播 <kbd>R</kbd></button>
+        <button id="btnStop" class="danger" title="立即停止当前朗读">⏹ 停止 <kbd>Esc</kbd></button>
+        <button id="btnToggleTextMode" title="切换显示预处理后文本或原始 Markdown">📝 显示: 朗读稿</button>
+      </div>
+
+      <div class="now-playing-box">
+        <div class="now-meta">
+          <span id="nowTitle">等待 AGY 回复或手动输入...</span>
+          <span id="nowStats"></span>
+        </div>
+        <div id="nowText" class="now-text" style="color:var(--muted);">打开本页并解锁声音后，AGY 每次回复完会自动推送到这里流式朗读喵～</div>
+      </div>
+
+      <div class="shortcuts-hint">
+        <span>快捷键（非输入状态生效，<code>Alt+N</code> 全局可用）：</span>
+        <span><kbd>N</kbd> / <kbd>Alt+N</kbd> 立刻读最新</span>
+        <span><kbd>Space</kbd> 暂停/继续</span>
+        <span><kbd>Esc</kbd> 停止</span>
+        <span><kbd>]</kbd> 下一条</span>
+        <span><kbd>R</kbd> 重播</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>📜 播放队列 <span id="queueCount" style="color:var(--muted);font-weight:400;">(0)</span></span>
+        <div class="controls">
+          <span id="pendingBadge" style="font-size:12px;color:var(--gold);"></span>
+          <button id="btnClearQueue" class="danger" style="padding:5px 10px;font-size:12px;">清空队列</button>
+        </div>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>✍️ 手动试听 / 测试预处理</span>
+        <div class="controls">
+          <button id="btnPreview" style="padding:5px 10px;font-size:12px;">🔍 预览预处理</button>
+          <button id="btnSpeakManual" class="primary" style="padding:5px 12px;font-size:12px;">▶ 加入朗读队列</button>
+        </div>
+      </div>
+      <textarea id="manualInput" placeholder="输入带 Markdown、代码块、数字、日期或英语缩写的文本测试喵... 例如：今天是2026年12月29日，GPT-SoVITS v2 的 API 延迟约 5.2s！"></textarea>
+      <div id="previewBox" class="preview-box hidden"></div>
+    </section>
+  </div>
+
+  <!-- Right column: settings -->
+  <aside>
+    <section class="card">
+      <div class="card-title"><span>⚙️ 播报与预处理开关</span></div>
+      <div class="switch-row">
+        <span>自动连播队列</span>
+        <input id="chkAutoPlay" type="checkbox" checked />
+      </div>
+      <div class="switch-row">
+        <span>接收 AGY Hook 自动推送</span>
+        <input id="chkAcceptAgy" type="checkbox" checked />
+      </div>
+      <div class="switch-row">
+        <span>代码块随机简短提示</span>
+        <input id="chkCodeHints" type="checkbox" checked />
+      </div>
+      <div class="switch-row">
+        <span>WeText 数字/日期/标点正则化</span>
+        <input id="chkUseTn" type="checkbox" checked />
+      </div>
+      <div class="switch-row">
+        <span>英文缩写/专词词典</span>
+        <input id="chkUseAcronyms" type="checkbox" checked />
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label><span>浏览器播放音量</span><span id="volVal">100%</span></label>
+        <input id="rngVolume" type="range" min="0" max="1" step="0.05" value="1" />
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>🎙️ 声线权重 & 推理参数</span>
+        <button id="btnRefreshCfg" style="padding:4px 9px;font-size:12px;">刷新</button>
+      </div>
+
+      <div class="field">
+        <label>GPT 权重 (.ckpt)</label>
+        <select id="selGpt"></select>
+      </div>
+      <div class="field">
+        <label>SoVITS 权重 (.pth)</label>
+        <select id="selSovits"></select>
+      </div>
+      <div class="field">
+        <button id="btnSwitchWeights" class="primary" style="width:100%;justify-content:center;">切换模型权重</button>
+      </div>
+
+      <div class="field">
+        <label>参考音频 (ref_audio)</label>
+        <select id="selRefAudio"></select>
+      </div>
+      <div class="field">
+        <label>参考文本 (prompt_text)</label>
+        <input id="inpPromptText" type="text" placeholder="参考音频对应的台词" />
+      </div>
+
+      <div class="field">
+        <label><span>流式模式 (streaming_mode)</span></label>
+        <select id="selStreamMode">
+          <option value="2">2 - 流式平衡 (推荐)</option>
+          <option value="3">3 - 流式极速 (首包最快)</option>
+          <option value="1">1 - 整句流式 (音质最好)</option>
+          <option value="0">0 - 非流式 (整段生成)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label><span>文本语种 (text_lang)</span></label>
+        <select id="selTextLang">
+          <option value="auto">auto - 自动中英混读 (推荐)</option>
+          <option value="zh">zh - 中文/中英</option>
+          <option value="all_zh">all_zh - 纯中文</option>
+          <option value="en">en - 纯英文</option>
+        </select>
+      </div>
+      <div class="field">
+        <label><span>语速 (speed_factor)</span><span id="speedVal">1.00x</span></label>
+        <input id="rngSpeed" type="range" min="0.7" max="1.4" step="0.05" value="1.0" />
+      </div>
+      <div class="field">
+        <label><span>流式块大小 (min_chunk_length)</span><span id="chunkVal">16</span></label>
+        <input id="rngChunk" type="range" min="8" max="32" step="2" value="16" />
+      </div>
+      <button id="btnSaveParams" style="width:100%;justify-content:center;">保存推理参数</button>
+    </section>
+  </aside>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- State ----------
+  let items = [];
+  let currentItemId = null;
+  let playedIds = new Set();
+  let isPlaying = false;
+  let isPaused = false;
+  let showRawText = false;
+  let currentConfig = {};
+
+  // Web Audio streaming player state
+  let audioCtx = null;
+  let gainNode = null;
+  let activeAbort = null;
+  let activeSources = new Set();
+  let nextPlayTime = 0;
+  let playSessionToken = 0;
+  let streamFinished = false;
+  let drainCheckTimer = null;
+
+  // ---------- Toast ----------
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  // ---------- Audio Unlock ----------
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = parseFloat($("rngVolume").value || "1");
+      gainNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended" && !isPaused) {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx.state === "running") {
+      $("unlockBar").classList.add("hidden");
+    }
+    return audioCtx;
+  }
+
+  $("unlockBar").addEventListener("click", async () => {
+    ensureAudioContext();
+    if (audioCtx && audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    $("unlockBar").classList.add("hidden");
+    showToast("声音已解锁喵～随时准备播报！");
+    maybeStartNextUnplayed();
+  });
+
+  // ---------- Stop / Abort current playback ----------
+  function stopCurrentAudio(markStopped = true) {
+    playSessionToken++;
+    if (activeAbort) {
+      try { activeAbort.abort(); } catch {}
+      activeAbort = null;
+    }
+    for (const src of activeSources) {
+      try { src.stop(); } catch {}
+      try { src.disconnect(); } catch {}
+    }
+    activeSources.clear();
+    if (drainCheckTimer) {
+      clearInterval(drainCheckTimer);
+      drainCheckTimer = null;
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    isPaused = false;
+    streamFinished = false;
+    if (markStopped) {
+      isPlaying = false;
+      updatePlayUI();
+    }
+  }
+
+  // ---------- Stream & Play a single queue item ----------
+  async function playItemById(itemId) {
+    const item = items.find((x) => x.id === itemId);
+    if (!item) return;
+
+    stopCurrentAudio(false);
+    const myToken = playSessionToken;
+    currentItemId = item.id;
+    isPlaying = true;
+    isPaused = false;
+    streamFinished = false;
+    updatePlayUI();
+    renderQueue();
+
+    const ctx = ensureAudioContext();
+    if (ctx.state === "suspended") {
+      try { await ctx.resume(); } catch {}
+    }
+    if (ctx.state !== "running") {
+      $("unlockBar").classList.remove("hidden");
+    }
+
+    const controller = new AbortController();
+    activeAbort = controller;
+    const t0 = performance.now();
+    let gotFirstAudio = false;
+    let totalAudioSec = 0;
+
+    // WAV streaming parser state (44-byte header + s16le PCM stream)
+    let headerBytes = new Uint8Array(0);
+    let headerParsed = false;
+    let sampleRate = 32000;
+    let numChannels = 1;
+    let leftoverByte = null;
+    nextPlayTime = ctx.currentTime + 0.05;
+
+    function concatU8(a, b) {
+      const out = new Uint8Array(a.length + b.length);
+      out.set(a, 0);
+      out.set(b, a.length);
+      return out;
+    }
+
+    function schedulePCM(pcmBytes) {
+      if (!pcmBytes || pcmBytes.length === 0 || myToken !== playSessionToken) return;
+      let bytes = pcmBytes;
+      if (leftoverByte !== null) {
+        const merged = new Uint8Array(bytes.length + 1);
+        merged[0] = leftoverByte;
+        merged.set(bytes, 1);
+        bytes = merged;
+        leftoverByte = null;
+      }
+      if (bytes.length % 2 !== 0) {
+        leftoverByte = bytes[bytes.length - 1];
+        bytes = bytes.subarray(0, bytes.length - 1);
+      }
+      if (bytes.length < 2) return;
+
+      const sampleCount = bytes.length / 2;
+      const frames = Math.floor(sampleCount / numChannels);
+      if (frames <= 0) return;
+
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const audioBuffer = ctx.createBuffer(numChannels, frames, sampleRate);
+      for (let ch = 0; ch < numChannels; ch++) {
+        const channelData = audioBuffer.getChannelData(ch);
+        for (let i = 0; i < frames; i++) {
+          const offset = (i * numChannels + ch) * 2;
+          channelData[i] = view.getInt16(offset, true) / 32768.0;
+        }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(gainNode);
+      const startAt = Math.max(ctx.currentTime + 0.02, nextPlayTime);
+      src.start(startAt);
+      nextPlayTime = startAt + audioBuffer.duration;
+      totalAudioSec += audioBuffer.duration;
+
+      activeSources.add(src);
+      src.onended = () => {
+        activeSources.delete(src);
+        if (myToken === playSessionToken && streamFinished && activeSources.size === 0) {
+          onItemFinished(item.id);
+        }
+      };
+
+      if (!gotFirstAudio) {
+        gotFirstAudio = true;
+        const ttfb = ((performance.now() - t0) / 1000).toFixed(2);
+        $("ttfbBadge").textContent = `TTFB: ${ttfb}s`;
+        $("nowStats").textContent = `首包 ${ttfb}s · 正在流式播放...`;
+      } else {
+        $("nowStats").textContent = `已缓冲 ${totalAudioSec.toFixed(1)}s 音频`;
+      }
+    }
+
+    try {
+      $("nowStats").textContent = "正在请求 GPT-SoVITS 流式合成...";
+      const resp = await fetch("/api/tts/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_id: item.id }),
+        signal: controller.signal,
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`HTTP ${resp.status}: ${errText}`);
+      }
+
+      const reader = resp.body.getReader();
+      while (true) {
+        const { value, done } = await reader.read();
+        if (myToken !== playSessionToken) return;
+        if (done) break;
+        if (!value || value.length === 0) continue;
+
+        let chunk = value;
+        if (!headerParsed) {
+          headerBytes = concatU8(headerBytes, chunk);
+          if (headerBytes.length < 44) continue;
+          const dv = new DataView(headerBytes.buffer, headerBytes.byteOffset, 44);
+          // Verify "RIFF" header; otherwise treat directly as 32kHz mono raw PCM
+          if (
+            headerBytes[0] === 0x52 && headerBytes[1] === 0x49 &&
+            headerBytes[2] === 0x46 && headerBytes[3] === 0x46
+          ) {
+            numChannels = dv.getUint16(22, true) || 1;
+            sampleRate = dv.getUint32(24, true) || 32000;
+            chunk = headerBytes.subarray(44);
+          } else {
+            chunk = headerBytes;
+          }
+          headerParsed = true;
+          headerBytes = new Uint8Array(0);
+        }
+        schedulePCM(chunk);
+      }
+
+      if (myToken !== playSessionToken) return;
+      streamFinished = true;
+      $("nowStats").textContent = `合成完成 · 共 ${totalAudioSec.toFixed(1)}s`;
+
+      if (activeSources.size === 0) {
+        onItemFinished(item.id);
+      }
+    } catch (err) {
+      if (err.name === "AbortError" || myToken !== playSessionToken) return;
+      console.error("TTS stream error:", err);
+      showToast(`合成失败: ${err.message}`);
+      $("nowStats").textContent = `错误: ${err.message}`;
+      isPlaying = false;
+      updatePlayUI();
+    }
+  }
+
+  function onItemFinished(finishedId) {
+    playedIds.add(finishedId);
+    isPlaying = false;
+    activeAbort = null;
+    updatePlayUI();
+    renderQueue();
+    if ($("chkAutoPlay").checked) {
+      const idx = items.findIndex((x) => x.id === finishedId);
+      if (idx >= 0 && idx + 1 < items.length) {
+        playItemById(items[idx + 1].id);
+      }
+    }
+  }
+
+  function maybeStartNextUnplayed() {
+    if (isPlaying || !$("chkAutoPlay").checked || items.length === 0) return;
+    const nextItem = items.find((x) => !playedIds.has(x.id));
+    if (nextItem) {
+      playItemById(nextItem.id);
+    }
+  }
+
+  // ---------- Jump to Latest (Owner's requested shortcut!) ----------
+  function jumpToLatest() {
+    if (items.length === 0) {
+      showToast("队列里还没有内容喵～");
+      return;
+    }
+    const latest = items[items.length - 1];
+    // Mark older items as skipped/played so autoplay won't rewind
+    for (let i = 0; i < items.length - 1; i++) {
+      playedIds.add(items[i].id);
+    }
+    playedIds.delete(latest.id);
+    showToast(`⚡ 已跳到最新 #${latest.id}`);
+    playItemById(latest.id);
+  }
+
+  function playNextItem() {
+    if (items.length === 0) return;
+    const idx = items.findIndex((x) => x.id === currentItemId);
+    if (idx >= 0 && idx + 1 < items.length) {
+      playedIds.add(items[idx].id);
+      playItemById(items[idx + 1].id);
+    } else {
+      showToast("已经是最后一条啦喵～");
+    }
+  }
+
+  function togglePause() {
+    if (!audioCtx || !isPlaying) return;
+    if (isPaused) {
+      audioCtx.resume();
+      isPaused = false;
+      showToast("继续播放");
+    } else {
+      audioCtx.suspend();
+      isPaused = true;
+      showToast("已暂停");
+    }
+    updatePlayUI();
+  }
+
+  // ---------- UI Rendering ----------
+  function updatePlayUI() {
+    const cur = items.find((x) => x.id === currentItemId);
+    const pendingCount = items.filter((x) => !playedIds.has(x.id) && x.id !== currentItemId).length;
+    const hasNewer = cur && items.length > 0 && items[items.length - 1].id !== cur.id;
+
+    $("btnLatest").classList.toggle("has-newer", Boolean(hasNewer));
+    $("pendingBadge").textContent = pendingCount > 0 ? `还有 ${pendingCount} 条排队中（按 N 跳最新）` : "";
+
+    if (isPlaying) {
+      $("playStateText").textContent = isPaused ? "已暂停" : "流式朗读中...";
+      $("playStateText").style.color = isPaused ? "var(--gold)" : "var(--green)";
+    } else {
+      $("playStateText").textContent = "空闲";
+      $("playStateText").style.color = "var(--muted)";
+    }
+
+    if (cur) {
+      $("nowTitle").textContent = `#${cur.id} · ${cur.title} (${cur.created_at})`;
+      $("nowText").style.color = "var(--text)";
+      $("nowText").textContent = showRawText ? cur.raw_text : cur.spoken_text;
+    }
+  }
+
+  function renderQueue() {
+    $("queueCount").textContent = `(${items.length})`;
+    const container = $("queueList");
+    container.innerHTML = "";
+    if (items.length === 0) {
+      container.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px 4px;">暂无消息，等待 AGY 回复或下方手动输入喵～</div>`;
+      return;
+    }
+    // Display newest on top or chronological? Chronological keeps queue order intuitive; scroll to bottom on add.
+    for (const it of items) {
+      const div = document.createElement("div");
+      const isActive = it.id === currentItemId && isPlaying;
+      const isDone = playedIds.has(it.id) && !isActive;
+      div.className = "queue-item" + (isActive ? " active" : "") + (isDone ? " done" : "");
+      const tagClass = it.source === "agy" ? "q-tag agy" : "q-tag";
+      const statusTxt = isActive ? "🔊 播报中" : (isDone ? "✓ 已读" : "⏳ 排队中");
+      div.innerHTML = `
+        <div class="q-head">
+          <span><span class="${tagClass}">${it.source.toUpperCase()}</span> #${it.id} · ${it.created_at}</span>
+          <span>${statusTxt}</span>
+        </div>
+        <div class="q-preview"></div>
+      `;
+      div.querySelector(".q-preview").textContent = showRawText ? it.raw_text : it.spoken_text;
+      div.addEventListener("click", () => playItemById(it.id));
+      container.appendChild(div);
+    }
+  }
+
+  // ---------- Config & Health ----------
+  function populateSelect(sel, options, currentVal) {
+    sel.innerHTML = "";
+    const all = Array.from(new Set([...(options || []), ...(currentVal ? [currentVal] : [])]));
+    for (const opt of all) {
+      const o = document.createElement("option");
+      o.value = opt;
+      o.textContent = opt;
+      if (opt === currentVal) o.selected = true;
+      sel.appendChild(o);
+    }
+  }
+
+  function applyConfigToUI(cfg, assets) {
+    currentConfig = cfg || {};
+    $("chkAcceptAgy").checked = Boolean(cfg.accept_agy_hook);
+    $("chkCodeHints").checked = Boolean(cfg.speak_code_hints);
+    $("chkUseTn").checked = Boolean(cfg.use_tn);
+    $("chkUseAcronyms").checked = Boolean(cfg.use_acronyms);
+    $("inpPromptText").value = cfg.prompt_text || "";
+    $("selStreamMode").value = String(cfg.streaming_mode ?? 2);
+    $("selTextLang").value = cfg.text_lang || "auto";
+    $("rngSpeed").value = String(cfg.speed_factor ?? 1.0);
+    $("speedVal").textContent = `${parseFloat($("rngSpeed").value).toFixed(2)}x`;
+    $("rngChunk").value = String(cfg.min_chunk_length ?? 16);
+    $("chunkVal").textContent = $("rngChunk").value;
+
+    if (assets) {
+      populateSelect($("selGpt"), assets.gpt_weights, cfg.gpt_weights);
+      populateSelect($("selSovits"), assets.sovits_weights, cfg.sovits_weights);
+      populateSelect($("selRefAudio"), assets.ref_audios, cfg.ref_audio_path);
+    }
+  }
+
+  async function loadConfigAndAssets() {
+    const resp = await fetch("/api/config");
+    const data = await resp.json();
+    applyConfigToUI(data.config, data.assets);
+    if (data.preprocessor) {
+      $("tnBadge").textContent = `TN: ${data.preprocessor.tn_backend} + ${data.preprocessor.markdown}`;
+    }
+  }
+
+  async function savePartialConfig(patch) {
+    const resp = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const data = await resp.json();
+    currentConfig = data.config;
+  }
+
+  async function pollHealth() {
+    try {
+      const resp = await fetch("/api/health");
+      const h = await resp.json();
+      $("upDot").className = "dot " + (h.upstream_ok ? "ok" : "err");
+      $("upStatus").textContent = h.upstream_ok ? "GPT-SoVITS 在线 (9880)" : "GPT-SoVITS 未启动 (9880)";
+      if (h.preprocessor) {
+        $("tnBadge").textContent = `TN: ${h.preprocessor.tn_backend}`;
+      }
+    } catch {
+      $("upDot").className = "dot err";
+      $("upStatus").textContent = "网关离线";
+    }
+  }
+
+  // ---------- WebSocket ----------
+  let ws = null;
+  function connectWS() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/ws`);
+    ws.onopen = () => {
+      $("wsDot").className = "dot ok";
+      $("wsStatus").textContent = "WS 已连接";
+    };
+    ws.onclose = () => {
+      $("wsDot").className = "dot err";
+      $("wsStatus").textContent = "WS 重连中...";
+      setTimeout(connectWS, 2000);
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "snapshot") {
+        items = msg.items || [];
+        // Existing history before page open is marked played so opening page won't replay old logs
+        for (const it of items) playedIds.add(it.id);
+        renderQueue();
+        updatePlayUI();
+      } else if (msg.type === "item_added" && msg.item) {
+        items.push(msg.item);
+        renderQueue();
+        updatePlayUI();
+        const ql = $("queueList");
+        ql.scrollTop = ql.scrollHeight;
+        if (!isPlaying && $("chkAutoPlay").checked) {
+          playItemById(msg.item.id);
+        } else {
+          showToast(`新回复 #${msg.item.id} 已加入队列（按 N 立刻跳最新）`);
+        }
+      } else if (msg.type === "queue_cleared") {
+        stopCurrentAudio(true);
+        items = [];
+        playedIds.clear();
+        currentItemId = null;
+        renderQueue();
+        updatePlayUI();
+      } else if (msg.type === "config_updated" && msg.config) {
+        applyConfigToUI(msg.config, null);
+      }
+    };
+  }
+
+  // ---------- Button Handlers ----------
+  $("btnLatest").addEventListener("click", jumpToLatest);
+  $("btnPause").addEventListener("click", togglePause);
+  $("btnNext").addEventListener("click", playNextItem);
+  $("btnReplay").addEventListener("click", () => {
+    if (currentItemId !== null) playItemById(currentItemId);
+    else if (items.length > 0) playItemById(items[items.length - 1].id);
+  });
+  $("btnStop").addEventListener("click", () => {
+    if (currentItemId !== null) playedIds.add(currentItemId);
+    stopCurrentAudio(true);
+    renderQueue();
+    showToast("已停止朗读");
+  });
+  $("btnToggleTextMode").addEventListener("click", () => {
+    showRawText = !showRawText;
+    $("btnToggleTextMode").textContent = showRawText ? "📝 显示: 原文" : "📝 显示: 朗读稿";
+    updatePlayUI();
+    renderQueue();
+  });
+  $("btnClearQueue").addEventListener("click", async () => {
+    await fetch("/api/queue", { method: "DELETE" });
+    showToast("队列已清空");
+  });
+
+  $("btnPreview").addEventListener("click", async () => {
+    const text = $("manualInput").value.trim();
+    if (!text) return;
+    const resp = await fetch("/api/preprocess/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await resp.json();
+    const box = $("previewBox");
+    box.classList.remove("hidden");
+    box.textContent = `【预处理后朗读稿 · ${data.backend.tn_backend}】\n${data.spoken_text}`;
+  });
+
+  $("btnSpeakManual").addEventListener("click", async () => {
+    const text = $("manualInput").value.trim();
+    if (!text) return;
+    ensureAudioContext();
+    await fetch("/api/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, source: "web", title: "手动试听" }),
+    });
+  });
+
+  $("chkAcceptAgy").addEventListener("change", (e) => savePartialConfig({ accept_agy_hook: e.target.checked }));
+  $("chkCodeHints").addEventListener("change", (e) => savePartialConfig({ speak_code_hints: e.target.checked }));
+  $("chkUseTn").addEventListener("change", (e) => savePartialConfig({ use_tn: e.target.checked }));
+  $("chkUseAcronyms").addEventListener("change", (e) => savePartialConfig({ use_acronyms: e.target.checked }));
+
+  $("rngVolume").addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value);
+    $("volVal").textContent = `${Math.round(v * 100)}%`;
+    if (gainNode) gainNode.gain.value = v;
+  });
+  $("rngSpeed").addEventListener("input", (e) => {
+    $("speedVal").textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
+  });
+  $("rngChunk").addEventListener("input", (e) => {
+    $("chunkVal").textContent = e.target.value;
+  });
+
+  $("btnRefreshCfg").addEventListener("click", async () => {
+    await loadConfigAndAssets();
+    showToast("已重新扫描权重与参考音频");
+  });
+
+  $("btnSwitchWeights").addEventListener("click", async () => {
+    const btn = $("btnSwitchWeights");
+    btn.disabled = true;
+    btn.textContent = "切换中...";
+    try {
+      const resp = await fetch("/api/weights/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gpt_weights: $("selGpt").value,
+          sovits_weights: $("selSovits").value,
+        }),
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      showToast("模型权重切换成功喵！");
+    } catch (e) {
+      showToast(`权重切换失败: ${e.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "切换模型权重";
+    }
+  });
+
+  $("btnSaveParams").addEventListener("click", async () => {
+    await savePartialConfig({
+      ref_audio_path: $("selRefAudio").value,
+      prompt_text: $("inpPromptText").value,
+      streaming_mode: parseInt($("selStreamMode").value, 10),
+      text_lang: $("selTextLang").value,
+      speed_factor: parseFloat($("rngSpeed").value),
+      min_chunk_length: parseInt($("rngChunk").value, 10),
+    });
+    showToast("推理参数已保存喵～");
+  });
+
+  // ---------- Keyboard Shortcuts ----------
+  window.addEventListener("keydown", (e) => {
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    const inEditor = tag === "textarea" || tag === "input" || tag === "select";
+
+    // Alt+N works even while typing
+    if (e.altKey && (e.key === "n" || e.key === "N")) {
+      e.preventDefault();
+      jumpToLatest();
+      return;
+    }
+    if (inEditor) return;
+
+    if (e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      jumpToLatest();
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      togglePause();
+    } else if (e.key === "Escape" || e.key === "s" || e.key === "S") {
+      e.preventDefault();
+      $("btnStop").click();
+    } else if (e.key === "]" || e.key === "ArrowRight") {
+      e.preventDefault();
+      playNextItem();
+    } else if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      $("btnReplay").click();
+    }
+  });
+
+  // ---------- Init ----------
+  loadConfigAndAssets();
+  pollHealth();
+  setInterval(pollHealth, 5000);
+  connectWS();
+})();
+</script>
+</body>
+</html>

@@ -197,3 +197,6 @@ cython_debug/
 # Local reference audio (keep README placeholder)
 ref_audio/*
 !ref_audio/README.md
+
+# Local gateway runtime config
+gateway_config.json

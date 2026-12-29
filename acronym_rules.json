@@ -1,0 +1,34 @@
+{
+  "spell_out": [
+    "AI", "UI", "UX", "API", "TTS", "ASR", "LLM", "NLP", "GPT",
+    "CPU", "GPU", "NPU", "TPU", "SSD", "HDD", "USB", "URL", "URI",
+    "HTTP", "HTTPS", "HTML", "CSS", "XML", "SQL", "SDK", "CLI",
+    "SSH", "FTP", "TCP", "UDP", "IP", "DNS", "VPN", "PDF", "PNG",
+    "JPG", "JPEG", "PCM", "RGB", "FPS", "FAQ", "RAG", "OS", "IO",
+    "PR", "CI", "CD", "ID", "OK", "VS", "VIP", "ASAP", "MP3", "MP4"
+  ],
+  "word_pronounce": {
+    "JSON": "jayson",
+    "CUDA": "kuda",
+    "VRAM": "V ram",
+    "DRAM": "D ram",
+    "SRAM": "S ram",
+    "BIOS": "byoss",
+    "NASA": "nassa",
+    "YOLO": "yolo",
+    "LoRA": "lora",
+    "SoVITS": "so vits",
+    "WebUI": "Web U I",
+    "FastAPI": "fast A P I",
+    "macOS": "mac O S",
+    "iOS": "i O S",
+    "PyTorch": "pie torch",
+    "GitHub": "git hub",
+    "Gradio": "gradio",
+    "WiFi": "why fye",
+    "Wi-Fi": "why fye",
+    "GIF": "gif",
+    "WAV": "wave",
+    "GUI": "G U I"
+  }
+}
